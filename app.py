@@ -59,14 +59,12 @@ div[data-testid="metric-container"] div[data-testid="stMetricDelta"] {
     opacity: 0.55;
 }
 .insight-box {
-    border: 1px solid #d0d8f0;
     border-left: 4px solid #4f7cff;
     border-radius: 10px;
     padding: 14px 18px;
     margin-top: 12px;
     font-size: 0.87rem;
     line-height: 1.7;
-    background-color: #f5f8ff;
 }
 hr { border: none; border-top: 1px solid #e8e8e8; margin: 20px 0; }
 .q-badge {
@@ -166,17 +164,39 @@ with st.sidebar:
     st.markdown("""
     <div style='padding: 8px 0 20px 0;'>
         <div style='font-size:1.35rem; font-weight:700;'>🛒 E-Commerce Analytics</div>
-        <div style='font-size:0.78rem; margin-top:3px; font-family:JetBrains Mono,monospace;'>E-Commerce Intelligence Dashboard</div>
+        <div style='font-size:0.78rem; margin-top:3px; opacity:0.5;'>E-Commerce Intelligence Dashboard</div>
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("<div style='font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;font-family:JetBrains Mono,monospace;margin-bottom:10px;'>Navigasi</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;'>Filter Data</div>", unsafe_allow_html=True)
 
-    page = st.radio(
-        "Pilih halaman",
-        ["🏠  Overview", "📈  Tren Penjualan", "🚚  Keterlambatan & Kepuasan", "🏆  Performa Kategori", "👥  Segmentasi RFM"],
-        label_visibility="collapsed",
+    # Filter rentang tanggal
+    min_date = df["order_purchase_timestamp"].min().date()
+    max_date = df["order_purchase_timestamp"].max().date()
+    date_range = st.date_input(
+        "Rentang Tanggal Order",
+        value=(min_date, max_date),
+        min_value=min_date,
+        max_value=max_date,
+    )
+
+    # Filter state pelanggan
+    all_states = sorted(df["customer_state"].dropna().unique().tolist())
+    selected_states = st.multiselect(
+        "Negara Bagian Pelanggan",
+        options=all_states,
+        default=[],
+        placeholder="Semua negara bagian",
+    )
+
+    # Filter metode pembayaran
+    all_payments = sorted(df["payment_type"].dropna().unique().tolist())
+    selected_payments = st.multiselect(
+        "Metode Pembayaran",
+        options=all_payments,
+        default=[],
+        placeholder="Semua metode",
     )
 
     st.markdown("---")
@@ -187,6 +207,37 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
 df_filtered = df.copy()
+
+# filter tanggal
+if isinstance(date_range, (list, tuple)) and len(date_range) == 2:
+    start_date, end_date = date_range
+    df_filtered = df_filtered[
+        (df_filtered["order_purchase_timestamp"].dt.date >= start_date) &
+        (df_filtered["order_purchase_timestamp"].dt.date <= end_date)
+    ]
+
+# filter state
+if selected_states:
+    df_filtered = df_filtered[df_filtered["customer_state"].isin(selected_states)]
+
+# filter metode pembayaran
+if selected_payments:
+    df_filtered = df_filtered[df_filtered["payment_type"].isin(selected_payments)]
+
+# ─────────────────────────────────────────────
+# HEADER & TABS
+# ─────────────────────────────────────────────
+st.markdown('<div class="page-title">🛒 E-Commerce Analytics Dashboard</div>', unsafe_allow_html=True)
+st.markdown('<div class="page-subtitle">Brazilian Olist Marketplace · 2016 – 2018</div>', unsafe_allow_html=True)
+st.markdown("<br>", unsafe_allow_html=True)
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "🏠 Overview",
+    "📈 Tren Penjualan",
+    "🚚 Keterlambatan & Kepuasan",
+    "🏆 Performa Kategori",
+    "👥 Segmentasi RFM",
+])
 
 # ─────────────────────────────────────────────
 # HELPER
@@ -206,10 +257,7 @@ def chart(fig):
 # ─────────────────────────────────────────────
 # PAGE: OVERVIEW
 # ─────────────────────────────────────────────
-if page == "🏠  Overview":
-    st.markdown('<div class="page-title">E-Commerce Analytics Dashboard</div>', unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
-
+with tab1:
     show_overview_metrics(df_filtered)
     st.markdown("<hr>", unsafe_allow_html=True)
 
@@ -265,7 +313,7 @@ if page == "🏠  Overview":
 # ─────────────────────────────────────────────
 # PAGE: Q1 — TREN PENJUALAN
 # ─────────────────────────────────────────────
-elif page == "📈  Tren Penjualan":
+with tab2:
     st.markdown('<div class="q-badge">PERTANYAAN BISNIS 01</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">Tren Jumlah Order & Pendapatan</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-subtitle">Bagaimana tren jumlah order dan total pendapatan bulanan selama periode 2017–2018, dan pada bulan apa penjualan mencapai puncaknya?</div>', unsafe_allow_html=True)
@@ -355,7 +403,7 @@ elif page == "📈  Tren Penjualan":
 # ─────────────────────────────────────────────
 # PAGE: Q2 — KETERLAMBATAN & KEPUASAN
 # ─────────────────────────────────────────────
-elif page == "🚚  Keterlambatan & Kepuasan":
+with tab3:
     st.markdown('<div class="q-badge">PERTANYAAN BISNIS 02</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">Keterlambatan Pengiriman & Kepuasan Pelanggan</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-subtitle">Bagaimana hubungan antara keterlambatan pengiriman dan skor ulasan pelanggan, dan kategori produk mana yang paling sering mengalami keterlambatan?</div>', unsafe_allow_html=True)
@@ -473,7 +521,7 @@ elif page == "🚚  Keterlambatan & Kepuasan":
 # ─────────────────────────────────────────────
 # PAGE: Q3 — PERFORMA KATEGORI
 # ─────────────────────────────────────────────
-elif page == "🏆  Performa Kategori":
+with tab4:
     st.markdown('<div class="q-badge">PERTANYAAN BISNIS 03</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">Performa Kategori Produk</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-subtitle">Apa saja 10 kategori produk dengan total pendapatan tertinggi, dan bagaimana perbandingan rata-rata nilai transaksi serta volume penjualannya?</div>', unsafe_allow_html=True)
@@ -563,7 +611,7 @@ elif page == "🏆  Performa Kategori":
 # ─────────────────────────────────────────────
 # PAGE: RFM
 # ─────────────────────────────────────────────
-elif page == "👥  Segmentasi RFM":
+with tab5:
     st.markdown('<div class="q-badge">ANALISIS LANJUTAN</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">Segmentasi Pelanggan — RFM Analysis</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-subtitle">Recency · Frequency · Monetary — siapa pelanggan terbaik dan yang perlu perhatian?</div>', unsafe_allow_html=True)
